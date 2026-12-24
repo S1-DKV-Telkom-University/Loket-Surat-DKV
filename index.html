@@ -13,8 +13,16 @@ section{background:var(--card);border:1px solid var(--line);border-left:6px soli
 a.btn,span.btn{display:inline-block;margin-top:10px;padding:9px 18px;border-radius:6px;background:var(--acc);color:var(--on);text-decoration:none;font-weight:600}
 span.btn{background:transparent;color:var(--mut);border:1px dashed var(--line)}
 ol{padding-left:20px}
+nav{display:flex;gap:8px;margin:16px 0}nav a{padding:7px 14px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none}
+nav a[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+[hidden]{display:none}label{display:block;font-weight:600;margin-bottom:4px}
+input{width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+button{margin-top:10px;padding:9px 18px;border:0;border-radius:6px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;cursor:pointer}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}dd a{color:var(--acc)}
 </style></head><body><main>
 <h1>Loket Surat DKV</h1>
+<nav><a href="#ajukan" id="n-ajukan">Ajukan surat</a><a href="#lacak" id="n-lacak">Lacak status</a></nav>
+<div id="ajukan">
 <p>Pilih surat yang ingin diajukan.</p>
 <section><h2>Nomor IA dan tanda tangan Kaprodi</h2><p>Syarat (contoh): draf IA dalam PDF dan data mitra.</p>
 <a class="btn" href="https://forms.cloud.microsoft/r/GJw1L349jE" target="_blank" rel="noopener">Ajukan nomor IA</a></section>
@@ -24,5 +32,39 @@ ol{padding-left:20px}
 <span class="btn">Formulir belum tersedia</span></section>
 <h2>Alur pengajuan</h2>
 <ol><li>Siapkan berkas sesuai syarat.</li><li>Isi formulir dan unggah berkas.</li><li>Tunggu pemeriksaan admin. Jika perlu revisi, unggah ulang berkas.</li></ol>
+</div>
+<div id="lacak" hidden>
+<section><form id="cari"><fieldset style="border:0;padding:0;margin:0 0 12px"><legend style="font-weight:600;padding:0">Jenis pengajuan</legend>
+<label style="font-weight:400"><input type="radio" name="jenis" value="ia" checked style="width:auto"> Nomor IA dan tanda tangan Kaprodi</label>
+<label style="font-weight:400"><input type="radio" name="jenis" value="ta" style="width:auto"> Tanda tangan Kaprodi untuk Tugas Akhir</label></fieldset><label for="nim">NIM</label><input id="nim" inputmode="numeric" autocomplete="off" required>
+<button>Cek status</button></form></section>
+<div id="hasil" aria-live="polite"></div>
+<p>Berkas hanya bisa dibuka dengan akun kampus pemilik pengajuan.</p>
+</div>
 <p>Kontak admin prodi: (isi email atau nomor layanan)</p>
-</main></body></html>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function tampil(){const l=location.hash==='#lacak';$('lacak').hidden=!l;$('ajukan').hidden=l;
+$('n-lacak').toggleAttribute('aria-current',l);$('n-ajukan').toggleAttribute('aria-current',!l)}
+addEventListener('hashchange',tampil);tampil();
+function pesan(t){const p=document.createElement('p');p.textContent=t;$('hasil').replaceChildren(p)}
+document.querySelectorAll('[name=jenis]').forEach(r=>r.addEventListener('change',()=>{$('hasil').replaceChildren()}));
+$('cari').addEventListener('submit',async e=>{
+  e.preventDefault();const nim=$('nim').value.trim();pesan('Mencari…');
+  let teks;
+  const jenis=document.querySelector('[name=jenis]:checked').value;
+  try{const r=await fetch('data-'+jenis+'.txt',{cache:'no-store'});if(!r.ok)throw 0;teks=await r.text()}
+  catch{return pesan('Data status belum bisa dimuat. Coba lagi nanti atau hubungi admin prodi.')}
+  const baris=teks.split(/\r?\n/).map(b=>b.split('\t').map(x=>x.trim())).filter(k=>k[0]===nim);
+  if(!baris.length)return pesan('NIM tidak ditemukan. Periksa jenis pengajuan dan angkanya, atau hubungi admin prodi.');
+  $('hasil').replaceChildren(...baris.reverse().map(([,nama,status,kirim,selesai,link])=>{
+    const s=document.createElement('section'),dl=document.createElement('dl');
+    [['Nama',nama],['Status pengajuan',status],['Tanggal dikirim',kirim],['Tanggal selesai',selesai],['Berkas diproses',link]].forEach(([j,v])=>{
+      const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=j;
+      if(j==='Berkas diproses'&&/^https:\/\//.test(v||'')){const a=document.createElement('a');a.href=v;a.target='_blank';a.rel='noopener';a.textContent='Buka berkas';dd.append(a)}
+      else dd.textContent=v||'Belum ada';
+      dl.append(dt,dd)});
+    s.append(dl);return s}));
+});
+</script></body></html>
